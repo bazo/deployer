@@ -1,26 +1,17 @@
-name: Publish Packages
+name: Build and Prepare Action
 
 on:
     push:
-        tags:
-            - "v*.*.*"
+        branches:
+            - "**"
     workflow_dispatch:
-        inputs:
-            version:
-                description: "Version to publish (e.g., 1.0.0)"
-                required: true
-                type: string
-
-env:
-    REGISTRY: ghcr.io
 
 jobs:
-    publish-npm:
-        name: Publish to GitHub Packages
+    build:
+        name: Build Action
         runs-on: ubuntu-latest
         permissions:
-            contents: read
-            packages: write
+            contents: write
 
         steps:
             - name: Checkout code
@@ -40,124 +31,34 @@ jobs:
             - name: Extract version
               id: version
               run: |
-                  if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-                    VERSION="${{ inputs.version }}"
-                  else
-                    VERSION="${GITHUB_REF#refs/tags/v}"
-                  fi
+                  VERSION=$(node -p "require('./packages/github-action/package.json').version")
                   echo "version=${VERSION}" >> $GITHUB_OUTPUT
-                  echo "Publishing version: ${VERSION}"
+                  echo "Building version: ${VERSION}"
 
-            - name: Update package versions
+            - name: Commit built files
+              if: github.ref == 'refs/heads/main'
               run: |
-                  cd packages/deployer-client
-                  bun version ${{ steps.version.outputs.version }} --no-git-tag-version
-
-                  cd ../github-action
-                  bun version ${{ steps.version.outputs.version }} --no-git-tag-version
-
-            - name: Setup .npmrc for GitHub Packages
-              run: |
-                  echo "@bazo:registry=https://npm.pkg.github.com" > .npmrc
-                  echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" >> .npmrc
-
-            - name: Publish deployer-client
-              working-directory: packages/deployer-client
-              run: |
-                  cp ../../.npmrc .
-                  npm publish --access public
-              env:
-                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-            - name: Publish github-action
-              working-directory: packages/github-action
-              run: |
-                  cp ../../.npmrc .
-                  npm publish --access public
-              env:
-                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-            - name: Create GitHub Release
-              uses: softprops/action-gh-release@v1
-              if: startsWith(github.ref, 'refs/tags/')
-              with:
-                  generate_release_notes: true
-                  files: |
-                      packages/deployer-client/dist/**
-                      packages/github-action/dist/**
-              env:
-                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-    publish-action:
-        name: Prepare Action for Marketplace
-        runs-on: ubuntu-latest
-        needs: publish-npm
-        permissions:
-            contents: write
-
-        steps:
-            - name: Checkout code
-              uses: actions/checkout@v4
-
-            - name: Setup Bun
-              uses: oven-sh/setup-bun@v1
-              with:
-                  bun-version: latest
-
-            - name: Install dependencies
-              run: bun install
-
-            - name: Build GitHub Action
-              run: |
-                  cd packages/github-action
-                  bun run build
-
-            - name: Extract version
-              id: version
-              run: |
-                  if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-                    VERSION="${{ inputs.version }}"
-                  else
-                    VERSION="${GITHUB_REF#refs/tags/v}"
-                  fi
-                  echo "version=${VERSION}" >> $GITHUB_OUTPUT
-
-            - name: Create release branch
-              run: |
-                  VERSION="${{ steps.version.outputs.version }}"
-                  BRANCH="releases/v${VERSION}"
-
                   git config user.name "GitHub Actions"
                   git config user.email "actions@github.com"
 
-                  git checkout -b $BRANCH
+                  # Add built files
+                  git add packages/deployer-client/dist/ packages/github-action/dist/ -f
 
-                  # Copy action files to root for easier usage
-                  cp packages/github-action/action.yml .
-                  cp -r packages/github-action/dist .
+                  # Only commit if there are changes
+                  if ! git diff --staged --quiet; then
+                    git commit -m "Build v${{ steps.version.outputs.version }}"
+                    git push
+                  fi
 
-                  git add action.yml dist/
-                  git commit -m "Release v${VERSION}"
-                  git push origin $BRANCH
-
-                  # Create or update major version tag (v1, v2, etc.)
-                  MAJOR_VERSION=$(echo $VERSION | cut -d. -f1)
-                  git tag -f "v${MAJOR_VERSION}"
-                  git push origin "v${MAJOR_VERSION}" --force
-
-            - name: Release summary
+            - name: Build summary
               run: |
                   VERSION="${{ steps.version.outputs.version }}"
                   cat >> $GITHUB_STEP_SUMMARY <<EOF
-                  # Release v${VERSION} Published
+                  # Build v${VERSION} Complete
 
-                  ## Packages Published
-                  - @bazo/deployer-client@${VERSION}
-                  - @bazo/github-action-deploy@${VERSION}
-
-                  ## GitHub Action Usage
+                  ## GitHub Action Usage (from this repo)
                   \`\`\`yaml
-                  - uses: bazo/deployer@v${VERSION}
+                  - uses: bazo/deployer/packages/github-action@main
                     with:
                       api-token: \${{ secrets.DEPLOY_API_TOKEN }}
                       app-id: 'your-app-id'
@@ -165,12 +66,20 @@ jobs:
                       containers: '[...]'
                   \`\`\`
 
-                  ## NPM Package Usage
-                  \`\`\`bash
-                  bun add @bazo/deployer-client@${VERSION}
-                  \`\`\`
+                  ## GitHub Action Usage (from presta-9 or other repos)
+                  \`\`\`yaml
+                  - name: Checkout deployer
+                    uses: actions/checkout@v4
+                    with:
+                      repository: bazo/deployer
+                      path: .deployer
 
-                  \`\`\`typescript
-                  import { DeployerClient } from "@bazo/deployer-client";
+                  - name: Deploy
+                    uses: ./.deployer/packages/github-action
+                    with:
+                      api-token: \${{ secrets.DEPLOY_API_TOKEN }}
+                      app-id: 'your-app-id'
+                      stack-name: 'myapp-prod'
+                      containers: '[...]'
                   \`\`\`
                   EOF
