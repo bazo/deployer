@@ -1,0 +1,47 @@
+name: 'Deploy to Docker Swarm'
+description: 'Deploy containerized applications to Docker Swarm via deployment API'
+author: 'bazo'
+
+branding:
+  icon: 'upload-cloud'
+  color: 'blue'
+
+inputs:
+  api-token:
+    description: 'Deployment API authentication token'
+    required: true
+  app-id:
+    description: 'Application UUID'
+    required: true
+  stack-name:
+    description: 'Docker Swarm stack name'
+    required: true
+  network:
+    description: 'Docker network name (default: traefik-public)'
+    required: false
+    default: 'traefik-public'
+  containers:
+    description: 'JSON array of container configurations'
+    required: true
+  api-endpoint:
+    description: 'Deployment API endpoint (default: https://deploy.brainzdev.com)'
+    required: false
+    default: 'https://deploy.brainzdev.com'
+  timeout:
+    description: 'Request timeout in milliseconds (default: 30000)'
+    required: false
+    default: '30000'
+  debug:
+    description: 'Enable debug logging (default: false)'
+    required: false
+    default: 'false'
+
+outputs:
+  deployment-id:
+    description: 'Deployment ID from the API'
+  success:
+    description: 'Whether the deployment succeeded (true/false)'
+
+runs:
+  using: 'node20'
+  main: 'dist/index.js'

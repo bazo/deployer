@@ -1,0 +1,53 @@
+{
+	"name": "@bazo/deployer-client",
+	"version": "0.1.0",
+	"description": "TypeScript/JavaScript client for deploying containerized applications to Docker Swarm",
+	"type": "module",
+	"main": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js"
+		}
+	},
+	"scripts": {
+		"build": "bun build ./src/index.ts --outdir ./dist --target node --format esm && bun run build:types",
+		"build:types": "tsc --emitDeclarationOnly --declaration",
+		"dev": "bun --watch src/index.ts",
+		"test": "bun test",
+		"prepublishOnly": "bun run build"
+	},
+	"files": [
+		"dist",
+		"README.md"
+	],
+	"keywords": [
+		"deployment",
+		"docker",
+		"swarm",
+		"api-client",
+		"typescript",
+		"containers",
+		"devops"
+	],
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/bazo/deployer.git",
+		"directory": "packages/deployer-client"
+	},
+	"homepage": "https://github.com/bazo/deployer#readme",
+	"bugs": {
+		"url": "https://github.com/bazo/deployer/issues"
+	},
+	"license": "MIT",
+	"author": "bazo",
+	"publishConfig": {
+		"registry": "https://npm.pkg.github.com",
+		"access": "public"
+	},
+	"devDependencies": {
+		"@types/bun": "latest",
+		"typescript": "^5"
+	}
+}

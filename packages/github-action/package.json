@@ -1,0 +1,50 @@
+{
+	"name": "@bazo/github-action-deploy",
+	"version": "0.1.0",
+	"description": "GitHub Action for deploying containerized applications to Docker Swarm",
+	"type": "module",
+	"main": "./dist/index.js",
+	"scripts": {
+		"build": "bun build ./src/index.ts --outdir ./dist --target node --format esm --minify",
+		"dev": "bun --watch src/index.ts",
+		"test": "bun test",
+		"prepublishOnly": "bun run build"
+	},
+	"dependencies": {
+		"@actions/core": "^1.11.1",
+		"@bazo/deployer-client": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/bun": "latest",
+		"typescript": "^5"
+	},
+	"files": [
+		"dist",
+		"action.yml",
+		"README.md"
+	],
+	"keywords": [
+		"github-actions",
+		"deployment",
+		"docker",
+		"swarm",
+		"ci-cd",
+		"devops",
+		"containers"
+	],
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/bazo/deployer.git",
+		"directory": "packages/github-action"
+	},
+	"homepage": "https://github.com/bazo/deployer#readme",
+	"bugs": {
+		"url": "https://github.com/bazo/deployer/issues"
+	},
+	"license": "MIT",
+	"author": "bazo",
+	"publishConfig": {
+		"registry": "https://npm.pkg.github.com",
+		"access": "public"
+	}
+}
